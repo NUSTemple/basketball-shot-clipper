@@ -1,5 +1,5 @@
 import { lightLeak } from "@remotion/effects/light-leak";
-import { Video } from "@remotion/media";
+import { Audio, Video } from "@remotion/media";
 import { linearTiming, TransitionSeries, type TransitionPresentation } from "@remotion/transitions";
 import { crossZoom } from "@remotion/transitions/cross-zoom";
 import { fade } from "@remotion/transitions/fade";
@@ -40,6 +40,10 @@ export type ReelProps = {
   leakEvery: number; // every Nth cut is a light leak instead of a transition; 0 = never
   presentations: string[];
   seed: number;
+  // Optional soundtrack (a file in public/), with its beat times in reel
+  // seconds: each cut is moved onto the nearest beat, and the clips' own
+  // sound is muted unless clipVolume is set.
+  music?: { file: string; beats: number[]; start?: number; volume?: number; clipVolume?: number };
 };
 
 // One piece of a clip: source seconds [from, to) at `rate`, optionally zoomed
@@ -122,23 +126,29 @@ const FreezeFlash: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   );
 };
 
-const PartVideo: React.FC<{ clip: Clip; part: Part; muted?: boolean }> = ({ clip, part, muted }) => (
+const PartVideo: React.FC<{ clip: Clip; part: Part; muted?: boolean; volume?: number }> = ({
+  clip,
+  part,
+  muted,
+  volume,
+}) => (
   <Video
     src={staticFile(clip.file)}
     trimBefore={Math.round(part.from * FPS)}
     playbackRate={part.rate}
-    muted={muted || part.rate !== 1}
+    muted={muted || part.rate !== 1 || volume === 0}
+    volume={volume ?? 1}
     objectFit="cover"
     style={{ width: "100%", height: "100%" }}
   />
 );
 
-const ClipScene: React.FC<{ clip: Clip }> = ({ clip }) => {
+const ClipScene: React.FC<{ clip: Clip; volume?: number }> = ({ clip, volume }) => {
   let at = 0;
   const nodes: React.ReactNode[] = [];
   partsFor(clip).forEach((part, i) => {
     const len = playFrames(part);
-    const video = <PartVideo clip={clip} part={part} />;
+    const video = <PartVideo clip={clip} part={part} volume={volume} />;
     nodes.push(
       <Sequence key={`p${i}`} from={at} durationInFrames={len} name={`${part.rate < 1 ? "slow" : "play"} ${i}`}>
         {part.zoom ? (
@@ -224,6 +234,21 @@ const LightLeakOverlay: React.FC<{ seed: number; hueShift: number }> = ({ seed, 
   );
 };
 
+// The soundtrack, faded out over the end card.
+const Soundtrack: React.FC<{ music: NonNullable<ReelProps["music"]>; total: number }> = ({ music, total }) => (
+  <Audio
+    src={staticFile(music.file)}
+    trimBefore={Math.round((music.start ?? 0) * FPS)}
+    volume={(f) =>
+      (music.volume ?? 1) *
+      interpolate(f, [0, 6, total - END, total - 1], [0, 1, 1, 0], {
+        extrapolateLeft: "clamp",
+        extrapolateRight: "clamp",
+      })
+    }
+  />
+);
+
 // Deterministic pseudo-random so Studio preview and render pick the same cuts.
 const rand = (i: number) => {
   const x = Math.sin(i * 12.9898 + 78.233) * 43758.5453;
@@ -244,8 +269,32 @@ const PRESENTATIONS: Record<string, () => TransitionPresentation<any>> = {
 
 const isLeakCut = (cut: number, every: number) => every > 0 && cut % every === every - 2;
 
+const MAX_SHIFT = 9; // frames a cut may move to land on a beat (0.3 s)
+
+// The clips with each one's tail (post) stretched or trimmed so the cut after
+// it - the middle of a transition, or a light-leak cut - lands on a beat.
+export const beatClips = (p: ReelProps): Clip[] => {
+  const beats = (p.music?.beats ?? []).map((b) => Math.round(b * FPS));
+  if (!beats.length) return p.clips;
+  const T = p.transitionFrames;
+  let start = TITLE - (isLeakCut(0, p.leakEvery) ? 0 : T);
+  return p.clips.map((c, k) => {
+    const leak = isLeakCut(k + 1, p.leakEvery);
+    const cutAt = start + clipFrames(c) - (leak ? 0 : T / 2);
+    let best = 0;
+    for (const b of beats) {
+      const d = b - cutAt;
+      if (Math.abs(d) <= MAX_SHIFT && (best === 0 || Math.abs(d) < Math.abs(best))) best = d;
+    }
+    const post = Math.max(0.6, c.post + best / FPS);
+    const out = { ...c, post: Math.round(post * 1000) / 1000 };
+    start += clipFrames(out) - (leak ? 0 : T);
+    return out;
+  });
+};
+
 export const reelFrames = (p: ReelProps) => {
-  const scenes = TITLE + END + p.clips.reduce((s, c) => s + clipFrames(c), 0);
+  const scenes = TITLE + END + beatClips(p).reduce((s, c) => s + clipFrames(c), 0);
   let overlap = 0;
   for (let cut = 0; cut <= p.clips.length; cut++) if (!isLeakCut(cut, p.leakEvery)) overlap += p.transitionFrames;
   return scenes - overlap;
@@ -261,10 +310,10 @@ export const HighlightReel: React.FC<ReelProps> = (p) => {
       frames: TITLE,
       node: <Card lines={p.titleLines.map((text, i) => ({ text, size: sizes[i] ?? 40, color: colors[i] ?? "#fff" }))} />,
     },
-    ...p.clips.map((c) => ({
+    ...beatClips(p).map((c) => ({
       name: `${c.file.split("/").pop()?.replace(".mp4", "")} · ${c.effect}`,
       frames: clipFrames(c),
-      node: <ClipScene clip={c} />,
+      node: <ClipScene clip={c} volume={p.music ? (p.music.clipVolume ?? 0) : undefined} />,
     })),
     { name: "End", frames: END, node: <Card lines={[{ text: "🏀", size: 140, color: "#ff8c28" }]} /> },
   ];
@@ -302,6 +351,7 @@ export const HighlightReel: React.FC<ReelProps> = (p) => {
   return (
     <AbsoluteFill style={{ backgroundColor: "black", width, height }}>
       <TransitionSeries>{children}</TransitionSeries>
+      {p.music ? <Soundtrack music={p.music} total={reelFrames(p)} /> : null}
     </AbsoluteFill>
   );
 };

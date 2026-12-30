@@ -166,3 +166,107 @@ def test_naming_rejects_bad_requests(env, body, status):
     before = (base / "labels.json").read_text()
     assert client.post("/api/players/name", json=body).status_code == status
     assert (base / "labels.json").read_text() == before
+
+
+def test_groups_get_todays_look_alike_names():
+    from shot_clipper.label_ui.app import rank_names_today
+
+    def clip(path, scorer=None):
+        return {"path": path, "label": "goal" if scorer else None, "scorer": scorer}
+
+    groups = [{"id": "a", "clips": [clip("v/1", "Allen"), clip("v/2", "Allen")]},
+              {"id": "b", "clips": [clip("v/3", "Jason")]},
+              {"id": "c", "clips": [clip("v/4"), clip("v/5")]},   # looks like Jason
+              {"id": "d", "clips": [clip("v/6")]}]                # no embedding: no guess
+    embs = {"v/1": [1, 0, 0], "v/2": [0.9, 0.1, 0], "v/3": [0, 1, 0], "v/4": [0.1, 0.9, 0], "v/5": [0, 1, 0.1]}
+    assert rank_names_today(groups, embs) == ["Allen", "Jason"]  # most goals first
+    assert groups[2]["likely"] == ["Jason", "Allen"]
+    assert "likely" not in groups[3]
+    assert rank_names_today([{"id": "x", "clips": [clip("v/4")]}], embs) == []  # nobody named yet
+
+
+def test_players_cards_are_one_per_name_plus_the_unnamed_rest():
+    from shot_clipper.label_ui.app import build_cards
+
+    def clip(path, scorer=None, label="goal"):
+        return {"path": path, "label": label, "scorer": scorer}
+
+    groups = [{"id": "s-01", "clips": [clip("v/1", "Allen"), clip("v/2", "Allen"), clip("v/3"), clip("v/9", None, "no_goal")]},
+              {"id": "s-02", "clips": [clip("v/4", "Allen"), clip("v/5", "Jason")]},  # one wrong-grouped goal
+              {"id": "s-03", "clips": [clip("v/6"), clip("v/7"), clip("v/8")]},
+              {"id": "s-04", "clips": [clip("v/10", None, "no_goal")]}]               # nothing left to name
+    cards = build_cards(groups)
+    assert [c["id"] for c in cards] == ["name:Allen", "name:Jason", "s-01", "s-03"]  # hinted first
+    assert [c["path"] for c in cards[0]["clips"]] == ["v/1", "v/2", "v/4"]
+    assert [c["path"] for c in cards[2]["clips"]] == ["v/3", "v/9"]
+    assert cards[2]["hint"] == "Allen" and cards[3]["hint"] is None
+    assert len(groups[0]["clips"]) == 4  # the AI groups (Who came) are untouched
+
+
+def test_each_clip_gets_its_own_look_alike_names():
+    from shot_clipper.label_ui.app import rank_names_per_clip
+
+    cards = [{"id": "name:A", "clips": [{"path": "a1", "label": "goal", "scorer": "A"},
+                                        {"path": "a2", "label": "goal", "scorer": "A"}]},
+             {"id": "name:B", "clips": [{"path": "b1", "label": "goal", "scorer": "B"}]},
+             {"id": "g", "clips": [{"path": "x", "label": None, "scorer": None}]}]
+    embs = {"a1": [1, 0], "a2": [0.9, 0.1], "b1": [0, 1], "x": [0.1, 1]}
+    rank_names_per_clip(cards, embs)
+    assert cards[2]["clips"][0]["likely"] == ["B", "A"]
+    assert cards[1]["clips"][0]["likely"] == ["A"]  # its own goal doesn't count
+
+
+def test_box_area():
+    from shot_clipper.label_ui.app import _box_area
+
+    assert _box_area([10, 20, 30, 60]) == 800
+    assert _box_area(None) == 0
+    assert _box_area([1, 2]) == 0
+
+
+def test_player_export_is_numbered_best_first_and_named(env):
+    import io, zipfile
+    client, base = env
+    clips = ["DJI_20261017_0001/shot_002.mp4", "DJI_20261017_0001/shot_001.mp4"]
+    resp = client.post("/api/export-download", json={"clips": clips, "numbered": True, "name": "小李"})
+    assert resp.status_code == 200
+    assert "filename*=UTF-8''%E5%B0%8F%E6%9D%8E-highlights-" in resp.headers["Content-Disposition"]
+    names = zipfile.ZipFile(io.BytesIO(resp.data)).namelist()
+    assert names == ["01_DJI_20261017_0001__shot_002_4star.mp4", "02_DJI_20261017_0001__shot_001.mp4"]
+
+
+def test_v2_videos_lists_local_folder_with_status(env, tmp_path, monkeypatch):
+    client, base = env
+    vids = tmp_path / "raw"
+    vids.mkdir()
+    (vids / "DJI_20261017_0001.MP4").write_bytes(b"x")
+    (vids / "notes.txt").write_text("x")
+    cfgs = tmp_path / "configs"
+    cfgs.mkdir()
+    (cfgs / "DJI_20261017_0001.json").write_text("{}")
+    monkeypatch.setattr(app_module, "configs_dir_for_request", lambda: cfgs)
+    monkeypatch.setattr(app_module.jobs, "list_jobs", lambda: [])
+    data = client.get("/api/v2/videos", query_string={"folder": str(vids)}).get_json()
+    assert [(v["name"], v["calibrated"], v["clips"], v["job"]) for v in data["videos"]] == [
+        ("DJI_20261017_0001.MP4", True, 4, None)]
+    assert client.get("/api/v2/videos").get_json()["videos"] == []
+
+
+def test_v2_page_renders_with_its_scripts(env):
+    client, _ = env
+    html = client.get("/v2").get_data(as_text=True)
+    assert "const I18N" in html and "function renderWeek" in html and "{%" not in html
+
+
+def test_bulk_accept_saves_the_ais_stars_per_clip(env):
+    client, base = env
+    resp = client.post("/api/label-bulk", json={"clips": ["DJI_20261017_0001/shot_001.mp4", "DJI_20261017_0001/shot_004.mp4"],
+                                                "label": "goal", "source": "ai",
+                                                "stars": {"DJI_20261017_0001/shot_001.mp4": 4}})
+    assert resp.get_json()["labeled"] == 2
+    labels = load_labels(base)
+    assert labels["DJI_20261017_0001/shot_001.mp4"]["stars"] == 4
+    assert labels["DJI_20261017_0001/shot_004.mp4"]["stars"] is None
+    bad = client.post("/api/label-bulk", json={"clips": ["DJI_20261017_0001/shot_001.mp4"], "label": "goal",
+                                               "stars": {"DJI_20261017_0001/shot_001.mp4": 9}})
+    assert bad.status_code in (200, 400)  # already labeled -> skipped before validation

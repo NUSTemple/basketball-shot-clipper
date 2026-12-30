@@ -46,9 +46,26 @@ poetry run shot-clipper-doctor
   `caffeinate -ims`; on Windows the command itself keeps the PC from
   sleeping (it should stay plugged in); on Linux ask the user to.
   Re-running resumes from where it stopped.
-- One longer reel instead of three: `--variants top_plays --count 48
-  --spread 10` (~3.5 min; the best 3 goals of every 10 minutes first, so
-  every game is in it). Keep it under ~60 clips (~5 min).
+- One longer reel instead of three: `--variants top_plays --count 38
+  --spread 10` (~2.5 min, the length the owner wants since 20 Dec 2026;
+  a clip adds ~3.8 s; the best 3 goals of every 10 minutes first, so
+  every game is in it). Keep it under ~60 clips (~5 min). Add `--by-player`
+  to play each player's goals back to back (the owner's preference since
+  21 Nov 2026). The only slow motion is one replay of the reel's best
+  goal (the owner wants as little as possible).
+- Started from Claude Code on a Mac, the run inherits macOS background
+  priority (efficiency cores only, many times slower), and lifting it with
+  `taskpolicy -B -p <pid>` doesn't reliably hold. Start it as a one-off
+  launchd agent instead: a wrapper script (set PATH, cd to the repo, `exec
+  caffeinate -ims .venv/bin/shot-clipper-highlights ...`) and a plist with
+  `RunAtLoad` and `ProcessType` `Interactive`, then `launchctl bootstrap
+  gui/$(id -u) <plist>` (`bootout` when done). Stalled looks like a load
+  average of 70+ with the CPU ~74% idle.
+- Music: `--music <mp3>` (and `--music-start SEC`) lays a song under the
+  reel, moves every cut onto its nearest beat (beats found by
+  `src/shot_clipper/music.py`, numpy only) and mutes the clips' own sound;
+  the reel is saved as `<variant>_music.mp4`. The owner's songs are in
+  `~/BGM/`; since 26 Dec 2026 they want a music version made too.
 - Flags: `--skip <video> ...` (leave videos out, e.g. ones the user says
   were recorded after the game), `--no-vlm` (no vision model), `--no-players`, `--seed N` (a fresh
   set of three), `--variants top_plays,countdown`, `--photos-album ""`.
@@ -121,6 +138,21 @@ the hosted Review/Players fast. Both need access to the project's GCP bucket.
 If `gcloud` crashes with `module 'ssl' has no attribute 'PROTOCOL_TLSv1'`,
 a Homebrew Python upgrade broke it: run it with
 `CLOUDSDK_PYTHON=/opt/homebrew/bin/python3.12` (any 3.10-3.13).
+
+## The session catalog (SQLite)
+
+`shot-clipper-db` (`src/shot_clipper/catalog.py`) keeps every session's raw
+videos, clips, AI scores, shooters, reels and labels (with history) in one
+SQLite file outside the repo (`~/.shot-clipper/catalog.db`, or
+`$SHOT_CLIPPER_DB` - it holds players' names and accounts, never commit it),
+each with its path relative to the NAS root. Each `shot-clipper-highlights`
+run catalogs its session and backs the catalog up to
+`<NAS root>/_catalog/` when the NAS is mounted. After the NAS copy run
+`shot-clipper-db check-nas`; before working on accuracy run
+`shot-clipper-db sync-hosted` (the hosted app's labels). First time on a
+machine: `shot-clipper-db config --nas-root "<NAS folder>"` then
+`shot-clipper-db import` (every session folder). Query it with `sqlite3`;
+`current_labels` is the newest label per account and clip.
 
 ## Backing up the session folder (NAS)
 

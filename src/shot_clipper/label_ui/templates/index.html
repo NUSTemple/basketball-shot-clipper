@@ -403,6 +403,7 @@
   }
   .player-pill:hover { border-color: var(--border-strong); color: var(--text); }
   .player-pill.selected { background: var(--pill-selected); border-color: var(--pill-selected); color: #fff; font-weight: 600; }
+  .player-pill.likely { border-color: var(--accent, #3b82f6); color: var(--text); font-weight: 600; }
   .player-pill-new { background: transparent; border: 1px dashed var(--border-strong); color: var(--text-dim); }
   .btn-add-assist {
     background: none; border: 1px dashed var(--border-strong); color: var(--text-dim);
@@ -650,6 +651,83 @@
     border-radius: 6px; font-size: 12px; padding: 2px 6px; cursor: pointer;
   }
 
+  .clip-menu {
+    position: fixed; z-index: 50; width: 300px; max-width: calc(100vw - 16px); background: var(--bg-elevated);
+    border: 1px solid var(--border-strong); border-radius: var(--radius-sm); padding: 12px;
+    box-shadow: 0 10px 30px rgba(0,0,0,0.5); display: flex; flex-direction: column; gap: 8px;
+  }
+  .cm-title { font-weight: 700; font-size: 13px; color: var(--text); }
+  .clip-menu .pl-name { flex: none; font-size: 14px; padding: 6px 9px; }
+  .clip-menu .player-pills { gap: 5px; }
+  .cm-actions { display: flex; flex-wrap: wrap; gap: 6px; border-top: 1px solid var(--border); padding-top: 8px; }
+  .cm-btn {
+    background: var(--bg-input); color: var(--text-dim); border: 1px solid var(--border-strong);
+    border-radius: var(--radius-sm); padding: 5px 10px; font-size: 12px; cursor: pointer; font-family: inherit;
+  }
+  .cm-btn:hover { color: var(--text); }
+  .cm-nogoal { color: var(--nogoal); }
+  @media (max-width: 640px) {
+    .clip-menu { left: 8px; right: 8px; width: auto; bottom: calc(70px + env(safe-area-inset-bottom)); max-height: 70dvh; overflow-y: auto; }
+  }
+
+  /* ---- home tab ---- */
+  .home-body { max-width: 860px; }
+  .home-steps { display: flex; flex-direction: column; gap: 10px; }
+  .home-step {
+    display: flex; gap: 14px; align-items: flex-start; background: var(--bg-elevated);
+    border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 14px 16px;
+  }
+  .home-step.todo { border-color: var(--accent); }
+  .home-num {
+    flex: 0 0 30px; height: 30px; border-radius: 50%; background: var(--bg-input); color: var(--text);
+    display: flex; align-items: center; justify-content: center; font-weight: 700; font-size: 14px;
+  }
+  .home-step.todo .home-num { background: var(--accent); color: #fff; }
+  .home-main { flex: 1; min-width: 0; }
+  .home-title { font-weight: 700; font-size: 15px; color: var(--text); display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+  .home-count { font-size: 12px; font-weight: 600; padding: 2px 8px; border-radius: 8px; background: var(--bg-input); color: var(--text-dim); }
+  .home-step.todo .home-count { background: var(--accent); color: #fff; }
+  .home-count.ok { background: var(--goal-bg); color: var(--goal); }
+  .home-text { margin: 4px 0 0; font-size: 13px; color: var(--text-dim); line-height: 1.5; }
+  .home-text kbd {
+    font-family: var(--font-mono); font-size: 11px; background: var(--bg-input); border: 1px solid var(--border-strong);
+    border-radius: 4px; padding: 0 5px; color: var(--text);
+  }
+  .home-go {
+    flex-shrink: 0; align-self: center; background: none; color: var(--accent); border: 1px solid var(--accent);
+    border-radius: var(--radius-sm); padding: 7px 14px; font-weight: 700; cursor: pointer; font-family: inherit;
+  }
+  .home-step.todo .home-go { background: var(--accent); color: #fff; }
+  .home-tips { margin-top: 18px; font-size: 13px; color: var(--text-dim); line-height: 1.6; }
+  .home-tips h3 { font-size: 14px; color: var(--text); margin: 0 0 6px; }
+  .home-tips ul { margin: 0; padding-left: 18px; }
+
+  /* ---- who came tab ---- */
+  .wc-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 14px; }
+  .wc-tile {
+    background: var(--bg-elevated); border: 1px solid var(--border); border-radius: var(--radius-sm);
+    padding: 10px; display: flex; flex-direction: column; gap: 8px;
+  }
+  .wc-tile.done { border-color: var(--goal); }
+  .wc-tile.focus { box-shadow: 0 0 0 2px var(--accent); }
+  .wc-tile.skipped { opacity: 0.5; }
+  .wc-head { display: flex; align-items: center; gap: 8px; font-size: 12px; color: var(--text-dimmer); }
+  .wc-num { font-weight: 700; color: var(--text); font-size: 14px; }
+  .wc-head .pl-tag { margin-left: auto; }
+  .wc-crops { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+  .wc-crops .lib-cell img { aspect-ratio: 3/4; object-fit: cover; object-position: top; }
+  .wc-crops .lib-cell.excluded img { opacity: 0.25; }
+  .wc-crops .lib-cell.excluded::after {
+    content: "✕"; position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
+    font-size: 24px; color: var(--nogoal); pointer-events: none;
+  }
+  .wc-tile .pl-name { flex: none; font-size: 14px; padding: 6px 9px; }
+  .wc-tile .player-pills { gap: 5px; }
+  .wc-actions { display: flex; gap: 8px; justify-content: space-between; align-items: center; }
+  .wc-skip { background: none; border: none; color: var(--text-dimmer); font-size: 12px; cursor: pointer; padding: 4px 0; font-family: inherit; }
+  .wc-skip:hover { color: var(--text); }
+  .wc-section-title { font-size: 12px; color: var(--text-dimmer); margin: 20px 0 8px; text-transform: uppercase; letter-spacing: 0.05em; }
+
   /* ---- library tab ---- */
   .library-controls {
     padding: 10px 20px; flex-shrink: 0; display: flex; gap: 8px;
@@ -822,6 +900,9 @@
 <body>
 <nav class="sidebar">
   <div class="sidebar-title">🏀 Shot Clip Labeler</div>
+  <button class="nav-item active" data-tab="home" onclick="switchTab('home')">
+    <span class="nav-icon">🏠</span> <span data-i18n="nav.home">Home</span>
+  </button>
   {% if uploads_enabled %}
   <button class="nav-item" data-tab="upload" onclick="switchTab('upload')">
     <span class="nav-icon">⬆️</span> <span data-i18n="nav.upload">Upload</span>
@@ -834,7 +915,7 @@
     <span class="nav-icon">⏱</span> <span data-i18n="nav.jobs">Job Status</span>
     <span class="nav-dot" id="nav-dot-jobs"></span>
   </button>
-  <button class="nav-item active" data-tab="review" onclick="libraryScope = null; switchTab('review')">
+  <button class="nav-item" data-tab="review" onclick="libraryScope = null; switchTab('review')">
     <span class="nav-icon">🎯</span> <span data-i18n="nav.review">Review</span>
     <span class="nav-badge" id="nav-badge-review"></span>
   </button>
@@ -842,6 +923,10 @@
     <span class="nav-icon">🗂</span> <span data-i18n="nav.library">Library</span>
   </button>
   <div class="sidebar-subnav" id="library-date-nav"></div>
+  <button class="nav-item" data-tab="whocame" onclick="switchTab('whocame')">
+    <span class="nav-icon">🙋</span> <span data-i18n="nav.whocame">Who came</span>
+    <span class="nav-badge" id="nav-badge-whocame"></span>
+  </button>
   <button class="nav-item" data-tab="players" onclick="switchTab('players')">
     <span class="nav-icon">👥</span> <span data-i18n="nav.players">Players</span>
     <span class="nav-badge" id="nav-badge-players"></span>
@@ -852,6 +937,7 @@
   </a>
   {% endif %}
   <div class="sidebar-spacer"></div>
+  <a class="nav-item try-v2" href="/v2"><span class="nav-icon">✨</span> <span data-i18n="nav.tryV2">Try the new version</span></a>
   <div class="lang-switch">
     <button class="lang-btn active" id="lang-btn-en" onclick="setLang('en')">EN</button>
     <button class="lang-btn" id="lang-btn-zh" onclick="setLang('zh')">中文</button>
@@ -862,6 +948,29 @@
 </nav>
 
 <div class="app-content">
+
+  <section id="tab-content-home" class="tab-content active">
+    <div class="content-header">
+      <h2 data-i18n="home.title">How this site works</h2>
+      <p data-i18n="home.subtitle">Each week: add the videos, let the AI cut every shot, then check its calls. Steps with work left are highlighted.</p>
+    </div>
+    <div class="library-body home-body" id="home-body"></div>
+  </section>
+
+  <section id="tab-content-whocame" class="tab-content">
+    <div class="content-header">
+      <h2 data-i18n="whocame.title">Who came today</h2>
+      <p data-i18n="whocame.subtitle">One tile per player the AI found. Name each once - one click on a name. Tap a photo that shows someone else to leave it out.</p>
+    </div>
+    <div class="library-controls">
+      <select id="whocame-session" onchange="syncSession(this.value)"></select>
+      <div class="library-controls-spacer"></div>
+      <span class="library-selection-count" id="whocame-progress"></span>
+    </div>
+    <div class="library-body" id="whocame-body">
+      <div class="empty" data-i18n="common.loading">Loading…</div>
+    </div>
+  </section>
 
   <section id="tab-content-detect" class="tab-content">
     <div class="content-header">
@@ -944,7 +1053,7 @@
     </div>
   </section>
 
-  <section id="tab-content-review" class="tab-content active">
+  <section id="tab-content-review" class="tab-content">
     <div class="review-header">
       <span class="review-header-title" data-i18n="review.headerTitle">🏀 Rate the clips</span>
       <div class="review-header-actions">
@@ -1026,7 +1135,7 @@
       <p data-i18n="players.subtitle">Goals grouped by who scored. Check the name once per group and confirm - tap a clip to leave it out.</p>
     </div>
     <div class="library-controls">
-      <select id="players-session" onchange="renderPlayers()"></select>
+      <select id="players-session" onchange="syncSession(this.value)"></select>
       <div class="library-controls-spacer"></div>
       <span class="library-selection-count" id="players-progress"></span>
     </div>
@@ -1332,14 +1441,54 @@ const I18N = {
 
     'nav.players': 'Players',
     'players.title': 'Players',
-    'players.subtitle': 'Goals grouped by who scored. Check the name once per group and confirm - tap a clip to leave it out.',
+    'players.subtitle': 'Goals nobody has named yet, grouped by the AI, then one card per named player. Tap any photo to fix that goal: another name, not a goal, or leave it out.',
+    'players.todo': '{n} goals still need a name', 'players.allNamed': 'Every goal has a name',
+    'players.sectionTodo': 'To name', 'players.sectionNamed': 'Named this session', 'players.rename': 'Rename',
+    'players.fromWhoCame': 'from Who came', 'players.tapToFix': 'Tap to fix this goal',
+    'cm.title': 'Who scored this goal?', 'cm.titleNamed': 'Named {name} - who is it really?', 'cm.typeName': 'Type a name…',
+    'cm.notGoal': 'Not a goal', 'cm.removeName': 'Remove name', 'cm.leaveOut': 'Leave out of this group', 'cm.putBack': 'Put back in this group',
     'players.empty': 'No player groups yet - run shot-clipper-players on this clips folder (or /make-highlights).',
     'players.progress': '{done} of {total} groups confirmed', 'players.confirm': 'Confirm',
-    'players.confirmed': 'confirmed', 'players.aiGuess': 'AI guess', 'players.fromTag': 'from your tag',
+    'players.confirmed': 'confirmed', 'players.looksLike': 'looks like the goals you already gave this name today', 'players.aiGuess': 'AI guess', 'players.fromTag': 'from your tag',
     'players.whoIsThis': 'Player {n} - who is this?', 'players.goals': '{n} goals',
     'players.tapToExclude': 'Tap to leave this clip out (not this player)', 'players.openInReview': 'Open in Review',
     'players.saveFailed': 'Could not save the name - try again.',
-    'players.showSmall': 'Show {n} small groups (under {min} goals)', 'players.hideSmall': 'Hide small groups',
+    'players.showSmall': 'Show {n} small groups (under {min} goals, no name hint)', 'players.hideSmall': 'Hide small groups',
+    'nav.home': 'Home', 'nav.whocame': 'Who came', 'nav.tryV2': 'Try the new version',
+    'home.title': 'How this site works',
+    'home.subtitle': 'Each week: add the videos, let the AI cut every shot, then check its calls. Steps with work left are highlighted.',
+    'home.open': 'Open',
+    'home.upload.title': 'Upload videos',
+    'home.upload.text': 'Drag in the videos from your camera (or a whole folder). They go straight to storage; big files are fine.',
+    'home.detect.title': 'Detect shots',
+    'home.detect.text': 'Pick one video or a whole folder. The first time at a new spot, click the hoop once so the AI knows where it is. Then the AI finds every shot and cuts a short clip of each one.',
+    'home.jobs.title': 'Wait for the job',
+    'home.jobs.text': 'Shows progress. A 1080p session takes a few hours; you can close the page. New clips show up in Review when it finishes.',
+    'home.review.title': 'Review clips',
+    'home.review.text': 'For each clip, say goal or miss and give goals 1-5 stars. When the AI is sure, its call is already shown: press <kbd>Enter</kbd> to accept it. Keys: <kbd>G</kbd> goal, <kbd>N</kbd> miss, <kbd>1</kbd>-<kbd>5</kbd> stars, <kbd>←</kbd> <kbd>→</kbd> previous / next.',
+    'home.review.left': '{n} clips left', 'home.review.done': 'all reviewed',
+    'home.whocame.title': 'Who came today',
+    'home.whocame.text': 'The AI shows one tile per person it saw score, with 3 clear photos. Click their name once. This teaches the AI who was there, so its name suggestions get much better on the next page.',
+    'home.whocame.left': '{n} of {total} tiles to name', 'home.whocame.done': 'everyone named',
+    'home.players.title': 'Who scored',
+    'home.players.text': 'Goals grouped by who scored. Names marked ≈ look most like this group. One click on a name confirms the whole group. Named goals get one card per player; tap any photo to give that goal another name or mark it not a goal.',
+    'home.players.left': '{n} groups to name', 'home.players.done': 'all groups named',
+    'home.library.title': 'Library & export',
+    'home.library.text': 'Browse every clip by date, filter by stars or player, select clips and export them for a video editor, one folder per player if you want.',
+    'home.noGroups': 'no player groups yet',
+    'home.tipsTitle': 'Good to know',
+    'home.tip1': 'Language: EN / 中文 at the bottom of the menu.',
+    'home.tip2': 'Labels and names are shared: what anyone names here helps everyone\'s suggestions.',
+    'home.tip3': 'On a phone, the menu is the bar at the bottom of the screen.',
+    'whocame.title': 'Who came today',
+    'whocame.subtitle': 'One tile per player the AI found. Name each once - one click on a name. Tap a photo that shows someone else to leave it out.',
+    'whocame.empty': 'No player groups for this session yet - they appear after the AI groups goals by shooter.',
+    'whocame.progress': '{done} of {total} named',
+    'whocame.tile': '#{n}', 'whocame.goals': '{n} goals',
+    'whocame.placeholder': 'Who is this?',
+    'whocame.skip': 'Mixed / skip', 'whocame.unskip': 'Undo skip', 'whocame.skippedTitle': 'Skipped',
+    'whocame.tapToDrop': 'Tap if this is someone else', 'whocame.allDropped': 'All photos left out - skip this tile',
+    'whocame.next': 'Next: Who scored →',
     'library.title': 'Library',
     'library.subtitle': 'All clips as a timeline - grouped by recording date or by who scored - click one to jump into Review.',
     'library.groupByDate': 'Group by date', 'library.groupByScorer': 'Group by scorer',
@@ -1495,14 +1644,54 @@ const I18N = {
 
     'nav.players': '球员',
     'players.title': '球员',
-    'players.subtitle': '按得分球员分组的进球。每组确认一次名字即可——点一下片段可把它排除。',
+    'players.subtitle': '上面是还没命名的进球（AI 分的组），下面每个已命名的球员一张卡片。点任何一张照片都能改：换名字、不是进球，或从这组排除。',
+    'players.todo': '还有 {n} 个进球没命名', 'players.allNamed': '所有进球都有名字了',
+    'players.sectionTodo': '待命名', 'players.sectionNamed': '本场已命名', 'players.rename': '改名',
+    'players.fromWhoCame': '来自「谁来了」', 'players.tapToFix': '点一下修改这个进球',
+    'cm.title': '这个球是谁进的？', 'cm.titleNamed': '现在是 {name}——其实是谁？', 'cm.typeName': '输入名字…',
+    'cm.notGoal': '不是进球', 'cm.removeName': '去掉名字', 'cm.leaveOut': '从这组排除', 'cm.putBack': '放回这组',
     'players.empty': '还没有球员分组——请对这个片段文件夹运行 shot-clipper-players（或 /make-highlights）。',
     'players.progress': '已确认 {done}/{total} 组', 'players.confirm': '确认',
-    'players.confirmed': '已确认', 'players.aiGuess': 'AI 猜测', 'players.fromTag': '来自你的标注',
+    'players.confirmed': '已确认', 'players.looksLike': '和你今天已命名为这个人的进球最像', 'players.aiGuess': 'AI 猜测', 'players.fromTag': '来自你的标注',
     'players.whoIsThis': '球员 {n}——这是谁？', 'players.goals': '{n} 个进球',
     'players.tapToExclude': '点一下排除这个片段（不是这位球员）', 'players.openInReview': '在复核中打开',
     'players.saveFailed': '名字保存失败，请重试。',
     'players.showSmall': '显示 {n} 个小组（少于 {min} 个进球）', 'players.hideSmall': '隐藏小组',
+    'nav.home': '首页', 'nav.whocame': '谁来了', 'nav.tryV2': '试用新版',
+    'home.title': '网站使用说明',
+    'home.subtitle': '每周：上传视频，让 AI 切出每一个投篮，然后核对它的判断。还有工作没做完的步骤会高亮显示。',
+    'home.open': '打开',
+    'home.upload.title': '上传视频',
+    'home.upload.text': '把相机里的视频（或整个文件夹）拖进来。文件直接存到云端，大文件也没问题。',
+    'home.detect.title': '检测投篮',
+    'home.detect.text': '选一个视频或整个文件夹。第一次在新位置拍摄时，点一下篮筐让 AI 知道它在哪。之后 AI 会找出每个投篮，并给每个切一小段片段。',
+    'home.jobs.title': '等待任务完成',
+    'home.jobs.text': '这里显示进度。一场 1080p 大约要几个小时，可以先关掉页面。完成后新片段会出现在「复核」里。',
+    'home.review.title': '复核片段',
+    'home.review.text': '每个片段判断进球还是没进，进球再打 1-5 星。AI 有把握时已经替你选好了：按 <kbd>Enter</kbd> 接受即可。快捷键：<kbd>G</kbd> 进球，<kbd>N</kbd> 没进，<kbd>1</kbd>-<kbd>5</kbd> 星级，<kbd>←</kbd> <kbd>→</kbd> 上一个 / 下一个。',
+    'home.review.left': '还剩 {n} 个片段', 'home.review.done': '已全部复核',
+    'home.whocame.title': '今天谁来了',
+    'home.whocame.text': 'AI 为每个进过球的人显示一张卡片，带 3 张清楚的照片。点一下名字即可。这样 AI 就知道今天谁来了，下一页的名字建议会准很多。',
+    'home.whocame.left': '{total} 张卡片还有 {n} 张没命名', 'home.whocame.done': '已全部命名',
+    'home.players.title': '谁进的球',
+    'home.players.text': '进球按得分球员分组。带 ≈ 的名字和这一组最像。点一下名字就确认整组。已命名的进球每人一张卡片；点任何一张照片可以换名字或标成不是进球。',
+    'home.players.left': '还有 {n} 组没命名', 'home.players.done': '已全部命名',
+    'home.library.title': '片段库与导出',
+    'home.library.text': '按日期浏览所有片段，按星级或球员筛选，选中后导出到剪辑软件，也可以每个球员一个文件夹。',
+    'home.noGroups': '还没有球员分组',
+    'home.tipsTitle': '小贴士',
+    'home.tip1': '语言：菜单底部切换 EN / 中文。',
+    'home.tip2': '标注和名字是共享的：任何人在这里命名，大家的建议都会变准。',
+    'home.tip3': '在手机上，菜单是屏幕底部那一栏。',
+    'whocame.title': '今天谁来了',
+    'whocame.subtitle': 'AI 找到的每个球员一张卡片。每张命名一次——点一下名字即可。照片里如果是别人，点一下把它排除。',
+    'whocame.empty': '这一场还没有球员分组——AI 按投篮人分组后会出现在这里。',
+    'whocame.progress': '已命名 {done}/{total}',
+    'whocame.tile': '#{n}', 'whocame.goals': '{n} 个进球',
+    'whocame.placeholder': '这是谁？',
+    'whocame.skip': '混了人 / 跳过', 'whocame.unskip': '取消跳过', 'whocame.skippedTitle': '已跳过',
+    'whocame.tapToDrop': '如果是别人，点一下', 'whocame.allDropped': '照片都排除了——跳过这张卡片吧',
+    'whocame.next': '下一步：谁进的球 →',
     'library.title': '素材库',
     'library.subtitle': '按时间线展示所有片段——可按拍摄日期分组，也可按得分球员分组——点击一个可跳转到复核页。',
     'library.groupByDate': '按日期分组', 'library.groupByScorer': '按得分球员分组',
@@ -1583,6 +1772,8 @@ function setLang(newLang) {
   // (not render() directly) so a fully-reviewed set still shows the "done"
   // screen instead of jumping back to playing a clip
   if (clips.length) { renderReviewCurrent(); renderLibrary(); }
+  if (playersData.length) { renderPlayers(); renderWhoCame(); }
+  renderHome();
   if (lastJob) renderJobStatus(lastJob, lastJobQueued);
 }
 
@@ -1628,7 +1819,10 @@ function switchTab(name) {
   document.querySelectorAll('.tab-content').forEach(s => s.classList.toggle('active', s.id === `tab-content-${name}`));
   document.getElementById('library-date-nav').classList.toggle('visible', name === 'library');
   if (name === 'library') renderLibrary();
-  if (name === 'players') loadPlayers();
+  if (name === 'players' || name === 'whocame' || name === 'home') loadPlayers();
+  if (name === 'home') renderHome();
+  // a clip left playing in a hidden Review keeps making noise
+  if (name !== 'review') document.getElementById('player')?.pause();
   // Opening this tab should show live progress even if this page never
   // submitted the job itself (a refresh mid-run, or a second browser tab).
   if (name === 'jobs') {
@@ -2061,12 +2255,30 @@ async function loadPlayers() {
   const res = await fetch('/api/players');
   if (!res.ok) return;
   playersData = (await res.json()).sessions;
-  const select = document.getElementById('players-session');
-  const current = select.value;
-  select.innerHTML = playersData.map(s =>
+  const current = document.getElementById('players-session').value;
+  const options = playersData.map(s =>
     `<option value="${escapeHtml(s.session)}">${escapeHtml(formatSessionName(s.session))}</option>`).join('');
-  if (playersData.some(s => s.session === current)) select.value = current;
+  for (const id of ['players-session', 'whocame-session']) {
+    const select = document.getElementById(id);
+    select.innerHTML = options;
+    if (playersData.some(s => s.session === current)) select.value = current;
+  }
   renderPlayers();
+  renderWhoCame();
+  renderHome();
+}
+
+// Who came and Players look at the same session
+function syncSession(value) {
+  document.getElementById('players-session').value = value;
+  document.getElementById('whocame-session').value = value;
+  renderPlayers();
+  renderWhoCame();
+  renderHome();
+}
+
+function currentPlayersSession() {
+  return playersData.find(s => s.session === document.getElementById('players-session').value) || playersData[0];
 }
 
 function formatSessionName(session) {
@@ -2074,83 +2286,115 @@ function formatSessionName(session) {
   return m ? `${m[1]}-${m[2]}-${m[3]}` : session;
 }
 
-function groupConfirmedName(g) {
-  const names = new Set(g.clips.filter(c => !playersExcluded[g.id]?.has(c.path) && c.label !== 'no_goal')
-                                .map(c => c.scorer || ''));
-  return names.size === 1 && !names.has('') ? [...names][0] : null;
-}
+// Players shows "cards" (see build_cards in app.py): one per name given this
+// session, then what is left of each AI group with nobody named. Tapping any
+// photo opens a menu to fix that one goal - another name moves it to that
+// person's card, "not a goal" drops it - so a wrong AI grouping never sticks.
+function cardGoals(g) { return g.clips.filter(c => c.label !== 'no_goal'); }
+
+// worth showing unfolded: a big group, or the rest of a group Who came named
+function cardShown(g) { return !!g.hint || cardGoals(g).length >= PLAYERS_MIN_GROUP; }
 
 function groupDefaultName(g) {
   if (playersTyped[g.id] !== undefined) return playersTyped[g.id];
-  const confirmed = groupConfirmedName(g);
-  if (confirmed) return confirmed;
-  const counts = {};
-  for (const c of g.clips) if (c.scorer) counts[c.scorer] = (counts[c.scorer] || 0) + 1;
-  const top = Object.entries(counts).sort((a, b) => b[1] - a[1])[0];
-  return top ? top[0] : (g.suggested || '');
+  return g.name || g.hint || g.suggested || '';
 }
 
-// groups under this many goals are mostly one-offs (a stray crop, someone
-// who scored once): hidden by default - the big groups hold most goals
+// unnamed groups under this many goals are mostly one-offs (a stray crop,
+// someone who scored once): folded away by default
 const PLAYERS_MIN_GROUP = 3;
 let playersShowSmall = false;
 
 function renderPlayers() {
   const body = document.getElementById('players-body');
-  const session = playersData.find(s => s.session === document.getElementById('players-session').value)
-    || playersData[0];
-  if (!session) {
+  const session = currentPlayersSession();
+  if (!session || !session.cards.length) {
     body.innerHTML = `<div class="empty">${t('players.empty')}</div>`;
     document.getElementById('players-progress').textContent = '';
+    document.getElementById('nav-badge-players').textContent = '';
     return;
   }
-  const small = session.groups.filter(g => g.clips.length < PLAYERS_MIN_GROUP);
-  const shown = playersShowSmall ? session.groups : session.groups.filter(g => g.clips.length >= PLAYERS_MIN_GROUP);
-  const done = shown.filter(g => groupConfirmedName(g)).length;
+  const unnamed = session.cards.filter(g => !g.name);
+  const big = unnamed.filter(cardShown);
+  const small = unnamed.filter(g => !cardShown(g));
+  const named = session.cards.filter(g => g.name);
+  const left = unnamed.reduce((n, g) => n + cardGoals(g).length, 0);
   document.getElementById('players-progress').textContent =
-    t('players.progress', { done, total: shown.length });
+    left ? t('players.todo', { n: left }) : t('players.allNamed');
+  document.getElementById('nav-badge-players').textContent = big.length ? String(big.length) : '';
+  const keep = body.scrollTop;
   body.innerHTML = '';
-  shown.forEach(g => body.appendChild(playerCard(g, session.groups.indexOf(g))));
-  if (small.length) {
-    const more = document.createElement('button');
-    more.className = 'btn-nav pl-more';
-    more.textContent = playersShowSmall ? t('players.hideSmall')
-      : t('players.showSmall', { n: small.length, min: PLAYERS_MIN_GROUP });
-    more.onclick = () => { playersShowSmall = !playersShowSmall; renderPlayers(); };
-    body.appendChild(more);
+  const section = (key, n) => {
+    const h = document.createElement('div');
+    h.className = 'wc-section-title';
+    h.textContent = `${t(key)} · ${n}`;
+    body.appendChild(h);
+  };
+  if (unnamed.length) {
+    section('players.sectionTodo', unnamed.length);
+    (playersShowSmall ? [...big, ...small] : big).forEach((g, i) => body.appendChild(playerCard(g, i)));
+    if (small.length) {
+      const more = document.createElement('button');
+      more.className = 'btn-nav pl-more';
+      more.textContent = playersShowSmall ? t('players.hideSmall')
+        : t('players.showSmall', { n: small.length, min: PLAYERS_MIN_GROUP });
+      more.onclick = () => { playersShowSmall = !playersShowSmall; renderPlayers(); };
+      body.appendChild(more);
+    }
   }
+  if (named.length) {
+    section('players.sectionNamed', named.length);
+    named.forEach((g, i) => body.appendChild(playerCard(g, i)));
+  }
+  body.scrollTop = keep;
 }
 
 function playerCard(g, i) {
   const card = document.createElement('div');
-  const confirmed = groupConfirmedName(g);
-  card.className = 'pl-card' + (confirmed ? ' done' : '');
+  const named = !!g.name;
+  card.className = 'pl-card' + (named ? ' done' : '');
+  card.dataset.gid = g.id;
   const name = groupDefaultName(g);
   const excluded = playersExcluded[g.id] || new Set();
-  const kept = g.clips.filter(c => !excluded.has(c.path) && c.label !== 'no_goal').length;
-  const tag = confirmed ? `<span class="pl-tag pl-tag-done">✓ ${t('players.confirmed')}</span>`
-    : (!playersTyped[g.id] && g.suggested && name === g.suggested)
+  const kept = named ? cardGoals(g).length : cardGoals(g).filter(c => !excluded.has(c.path)).length;
+  const tag = named ? `<span class="pl-tag pl-tag-done">✓ ${t('players.confirmed')}</span>`
+    : (playersTyped[g.id] === undefined && g.hint && name === g.hint) ? `<span class="pl-tag pl-tag-ai">${t('players.fromWhoCame')}</span>`
+    : (playersTyped[g.id] === undefined && g.suggested && name === g.suggested)
       ? `<span class="pl-tag pl-tag-ai">${g.how === 'tagged' ? t('players.fromTag') : t('players.aiGuess')}</span>` : '';
+  const ready = v => v.trim() && kept && (!named || v.trim() !== g.name);
   card.innerHTML = `
     <div class="pl-head">
-      <input class="pl-name" value="${escapeHtml(name)}" placeholder="${t('players.whoIsThis', { n: i + 1 })}"
-        oninput="playersTyped['${g.id}'] = this.value; this.closest('.pl-card').querySelector('.pl-pills').innerHTML = playerPillsHtml('${g.id}', this.value); this.closest('.pl-card').querySelector('.pl-confirm').disabled = !this.value.trim();">
+      <input class="pl-name" value="${escapeHtml(name)}" placeholder="${t('players.whoIsThis', { n: i + 1 })}">
       ${tag}
       <span class="pl-count">${t('players.goals', { n: kept })}</span>
-      <button class="pl-confirm" ${name.trim() && kept ? '' : 'disabled'} onclick="confirmPlayerGroup('${g.id}', this)">${t('players.confirm')}</button>
+      <button class="pl-confirm" ${ready(name) ? '' : 'disabled'}>${named ? t('players.rename') : t('players.confirm')}</button>
     </div>
-    <div class="player-pills pl-pills">${playerPillsHtml(g.id, name)}</div>`;
+    <div class="player-pills pl-pills"></div>`;
+  const input = card.querySelector('.pl-name');
+  const pills = card.querySelector('.pl-pills');
+  const btn = card.querySelector('.pl-confirm');
+  input.oninput = () => {
+    playersTyped[g.id] = input.value;
+    pills.innerHTML = playerPillsHtml(g, input.value);
+    btn.disabled = !ready(input.value);
+  };
+  input.onkeydown = (e) => {
+    if (e.key === 'Enter' && ready(input.value)) { e.preventDefault(); e.stopPropagation(); confirmPlayerGroup(g.id, btn); }
+  };
+  btn.onclick = () => confirmPlayerGroup(g.id, btn);
+  // a named card's pills are only for renaming - hide them until you type
+  pills.innerHTML = named && playersTyped[g.id] === undefined ? '' : playerPillsHtml(g, name);
+
   const strip = document.createElement('div');
   strip.className = 'pl-strip';
   for (const c of g.clips) {
     const cell = document.createElement('div');
     cell.className = 'lib-cell' + (excluded.has(c.path) || c.label === 'no_goal' ? ' excluded' : '');
-    cell.title = t('players.tapToExclude');
-    cell.onclick = () => {
-      if (c.label === 'no_goal') return;
-      const set = playersExcluded[g.id] = playersExcluded[g.id] || new Set();
-      if (set.has(c.path)) set.delete(c.path); else set.add(c.path);
-      card.replaceWith(playerCard(g, i));
+    cell.title = t('players.tapToFix');
+    cell.onclick = (e) => {
+      e.stopPropagation();
+      if (c.label === 'no_goal') { jumpToClipInReview(c.path); return; }
+      openClipMenu(c, g, cell);
     };
     const img = document.createElement('img');
     cell.appendChild(img);
@@ -2162,42 +2406,384 @@ function playerCard(g, i) {
     open.title = t('players.openInReview');
     open.onclick = (e) => { e.stopPropagation(); jumpToClipInReview(c.path); };
     cell.appendChild(open);
-    if (c.scorer) {
-      const badge = document.createElement('span');
-      badge.className = 'lib-badge lib-goal';
-      badge.textContent = c.scorer;
-      cell.appendChild(badge);
-    }
     strip.appendChild(cell);
   }
   card.appendChild(strip);
   return card;
 }
 
-function playerPillsHtml(gid, text) {
-  const q = (text || '').trim().toLowerCase();
-  return roster.filter(n => !q || n.toLowerCase().includes(q)).slice(0, 14).map(n =>
-    `<button type="button" class="player-pill${n === text ? ' selected' : ''}"
-      onclick="playersTyped['${gid}'] = ${escapeHtml(JSON.stringify(n))}; renderPlayers()">${escapeHtml(n)}</button>`).join('');
+function playerPillsHtml(g, text) {
+  // only what you typed filters; a pre-filled name still lists everyone
+  const q = playersTyped[g.id] === undefined ? '' : (text || '').trim().toLowerCase();
+  const session = currentPlayersSession();
+  const likely = (!g.name && g.likely) || [];
+  const ordered = [...new Set([...likely, ...((session && session.today) || []), ...roster])]
+    .filter(n => n !== g.name);
+  return ordered.filter(n => !q || n === text || n.toLowerCase().includes(q)).slice(0, 16).map(n => {
+    const like = likely.includes(n);
+    return `<button type="button" class="player-pill${n === text ? ' selected' : ''}${like ? ' likely' : ''}"
+      ${like ? `title="${escapeHtml(t('players.looksLike'))}"` : ''}
+      onclick="namePlayerGroup('${g.id}', ${escapeHtml(JSON.stringify(n))})">${like ? '≈ ' : ''}${escapeHtml(n)}</button>`;
+  }).join('');
+}
+
+// one click on a name confirms (or renames) the whole card
+function namePlayerGroup(gid, name) {
+  playersTyped[gid] = name;
+  confirmPlayerGroup(gid, null);
 }
 
 async function confirmPlayerGroup(gid, btn) {
-  const session = playersData.find(s => s.groups.some(g => g.id === gid));
-  const g = session.groups.find(g => g.id === gid);
+  const session = currentPlayersSession();
+  const g = session.cards.find(x => x.id === gid);
+  if (!g) return;
   const name = groupDefaultName(g).trim();
   const excluded = playersExcluded[gid] || new Set();
-  const paths = g.clips.filter(c => !excluded.has(c.path) && c.label !== 'no_goal').map(c => c.path);
+  const paths = cardGoals(g).filter(c => g.name || !excluded.has(c.path)).map(c => c.path);
   if (!name || !paths.length) return;
-  btn.disabled = true;
+  if (btn) btn.disabled = true;
   const res = await fetch('/api/players/name', {
     method: 'POST', headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ name, clips: paths }),
   });
-  if (!res.ok) { btn.disabled = false; alert(t('players.saveFailed')); return; }
+  if (!res.ok) { if (btn) btn.disabled = false; alert(t('players.saveFailed')); return; }
   delete playersTyped[gid];
+  const order = session.cards.filter(x => !x.name).map(x => x.id);
+  await afterPlayersEdit();
+  if (!g.name) focusNextPlayerGroup(order, gid);
+}
+
+// reload after any edit, keeping the page where it was
+async function afterPlayersEdit() {
   await loadRoster();
   await loadPlayers();
+  loadClips();  // Review/Library see the change
+}
+
+function focusNextPlayerGroup(order, afterId) {
+  const session = currentPlayersSession();
+  if (!session) return;
+  const start = order.indexOf(afterId);
+  const ids = [...order.slice(start + 1), ...order.slice(0, start)];
+  const cards = [...document.querySelectorAll('#players-body .pl-card:not(.done)')];
+  for (const id of ids) {
+    const card = cards.find(c => c.dataset.gid === id);
+    if (!card) continue;
+    card.scrollIntoView({ block: 'center', behavior: 'smooth' });
+    card.querySelector('.pl-name')?.focus({ preventScroll: true });
+    return;
+  }
+}
+
+// ---- tap-a-photo menu (Players) ----
+function closeClipMenu() {
+  document.getElementById('clip-menu')?.remove();
+}
+
+function openClipMenu(c, g, cell) {
+  closeClipMenu();
+  const session = currentPlayersSession();
+  const menu = document.createElement('div');
+  menu.id = 'clip-menu';
+  menu.className = 'clip-menu';
+  menu.onclick = e => e.stopPropagation();
+  const likely = (c.likely || []).filter(n => n !== c.scorer);
+  const pill = (n, like) => `<button type="button" class="player-pill${like ? ' likely' : ''}"
+      data-name="${escapeHtml(n)}" ${like ? `title="${escapeHtml(t('players.looksLike'))}"` : ''}>${like ? '≈ ' : ''}${escapeHtml(n)}</button>`;
+  const others = q => [...new Set([...(session.today || []), ...roster])]
+    .filter(n => n !== c.scorer && !likely.includes(n) && (!q || n.toLowerCase().includes(q))).slice(0, 12);
+  const isOut = playersExcluded[g.id]?.has(c.path);
+  menu.innerHTML = `
+    <div class="cm-title">${c.scorer ? t('cm.titleNamed', { name: escapeHtml(c.scorer) }) : t('cm.title')}</div>
+    ${likely.length ? `<div class="player-pills cm-likely">${likely.map(n => pill(n, true)).join('')}</div>` : ''}
+    <input class="pl-name cm-input" placeholder="${escapeHtml(t('cm.typeName'))}">
+    <div class="player-pills cm-others">${others('').map(n => pill(n, false)).join('')}</div>
+    <div class="cm-actions">
+      <button type="button" class="cm-btn cm-nogoal">✕ ${t('cm.notGoal')}</button>
+      ${c.scorer ? `<button type="button" class="cm-btn cm-remove">${t('cm.removeName')}</button>` : ''}
+      ${!g.name ? `<button type="button" class="cm-btn cm-out">${isOut ? t('cm.putBack') : t('cm.leaveOut')}</button>` : ''}
+      <button type="button" class="cm-btn cm-open">▶ ${t('players.openInReview')}</button>
+    </div>`;
+  document.body.appendChild(menu);
+  const input = menu.querySelector('.cm-input');
+  const othersEl = menu.querySelector('.cm-others');
+  menu.addEventListener('click', (e) => {
+    const p = e.target.closest('.player-pill');
+    if (p) clipAction(c, 'name', p.dataset.name);
+  });
+  input.oninput = () => { othersEl.innerHTML = others(input.value.trim().toLowerCase()).map(n => pill(n, false)).join(''); };
+  input.onkeydown = (e) => {
+    if (e.key === 'Enter' && input.value.trim()) { e.preventDefault(); clipAction(c, 'name', input.value.trim()); }
+    if (e.key === 'Escape') closeClipMenu();
+  };
+  menu.querySelector('.cm-nogoal').onclick = () => clipAction(c, 'nogoal');
+  menu.querySelector('.cm-remove')?.addEventListener('click', () => clipAction(c, 'remove'));
+  menu.querySelector('.cm-out')?.addEventListener('click', () => {
+    const set = playersExcluded[g.id] = playersExcluded[g.id] || new Set();
+    if (set.has(c.path)) set.delete(c.path); else set.add(c.path);
+    closeClipMenu();
+    renderPlayers();
+  });
+  menu.querySelector('.cm-open').onclick = () => { closeClipMenu(); jumpToClipInReview(c.path); };
+  // next to the photo on a big screen; a bottom sheet on a phone (CSS)
+  if (window.innerWidth > 640) {
+    const r = cell.getBoundingClientRect();
+    const w = menu.offsetWidth, h = menu.offsetHeight;
+    menu.style.left = `${Math.max(8, Math.min(r.left, window.innerWidth - w - 8))}px`;
+    menu.style.top = `${r.bottom + 6 + h < window.innerHeight ? r.bottom + 6 : Math.max(8, r.top - h - 6)}px`;
+  }
+}
+
+async function clipAction(c, action, name) {
+  closeClipMenu();
+  const req = action === 'name' ? ['/api/players/name', { name, clips: [c.path] }]
+    : action === 'remove' ? ['/api/scorer', { clip: c.path, scorer: null }]
+    : ['/api/label', { clip: c.path, label: 'no_goal' }];
+  const res = await fetch(req[0], {
+    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(req[1]),
+  });
+  if (!res.ok) { alert(t('players.saveFailed')); return; }
+  await afterPlayersEdit();
+}
+
+document.addEventListener('click', (e) => {
+  const menu = document.getElementById('clip-menu');
+  if (menu && !menu.contains(e.target)) closeClipMenu();
+});
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeClipMenu(); });
+
+// ---- who came tab ----
+// One tile per AI group with enough goals, showing its biggest (closest)
+// shooter crops. Naming a tile names only the goals shown in it - the AI's
+// groups are 67-91% pure, so nothing unseen gets a name - but that is enough
+// to seed "today" and the ≈ look-alike names for every group in Players.
+const WHOCAME_MIN_GOALS = 3, WHOCAME_PICKS = 3;
+const whoDropped = {};  // group id -> Set of clip paths left out of the tile
+let whoSkipped = new Set(JSON.parse(localStorage.getItem('whoCameSkipped') || '[]'));
+let whoFocus = null;    // group id of the tile to highlight after a save
+
+function whoCameTiles(session) {
+  if (!session) return [];
+  const tiles = [];
+  for (const g of session.groups) {
+    const goals = g.clips.filter(c => c.label !== 'no_goal');
+    if (goals.length < WHOCAME_MIN_GOALS) continue;
+    const picks = goals.filter(c => c.crop).sort((a, b) => (b.area || 0) - (a.area || 0)).slice(0, WHOCAME_PICKS);
+    if (picks.length) tiles.push({ g, goals, picks });
+  }
+  return tiles;
+}
+
+function tileKept(tile) {
+  const dropped = whoDropped[tile.g.id] || new Set();
+  return tile.picks.filter(c => !dropped.has(c.path));
+}
+
+function tileName(tile) {
+  const names = new Set(tileKept(tile).map(c => c.scorer || ''));
+  return names.size === 1 && !names.has('') ? [...names][0] : null;
+}
+
+function renderWhoCame() {
+  const body = document.getElementById('whocame-body');
+  const session = currentPlayersSession();
+  const tiles = whoCameTiles(session);
+  const badge = document.getElementById('nav-badge-whocame');
+  if (!tiles.length) {
+    body.innerHTML = `<div class="empty">${t('whocame.empty')}</div>`;
+    document.getElementById('whocame-progress').textContent = '';
+    badge.textContent = '';
+    return;
+  }
+  const active = tiles.filter(x => !whoSkipped.has(x.g.id));
+  const skipped = tiles.filter(x => whoSkipped.has(x.g.id));
+  const done = active.filter(tileName).length;
+  document.getElementById('whocame-progress').textContent = t('whocame.progress', { done, total: active.length });
+  badge.textContent = active.length - done > 0 ? String(active.length - done) : '';
+  body.innerHTML = '';
+  const grid = document.createElement('div');
+  grid.className = 'wc-grid';
+  active.forEach(x => grid.appendChild(whoTile(x, tiles.indexOf(x) + 1, session)));
+  body.appendChild(grid);
+  if (done === active.length) {
+    const next = document.createElement('button');
+    next.className = 'pl-confirm';
+    next.style.marginTop = '16px';
+    next.textContent = t('whocame.next');
+    next.onclick = () => switchTab('players');
+    body.appendChild(next);
+  }
+  if (skipped.length) {
+    const title = document.createElement('div');
+    title.className = 'wc-section-title';
+    title.textContent = t('whocame.skippedTitle');
+    body.appendChild(title);
+    const sgrid = document.createElement('div');
+    sgrid.className = 'wc-grid';
+    skipped.forEach(x => sgrid.appendChild(whoTile(x, tiles.indexOf(x) + 1, session)));
+    body.appendChild(sgrid);
+  }
+  const focused = whoFocus && body.querySelector(`.wc-tile[data-gid="${CSS.escape(whoFocus)}"]`);
+  if (focused) {
+    focused.scrollIntoView({ block: 'center', behavior: 'smooth' });
+    focused.querySelector('.pl-name')?.focus({ preventScroll: true });
+  }
+}
+
+function whoTile(tile, n, session) {
+  const { g } = tile;
+  const el = document.createElement('div');
+  const name = tileName(tile);
+  const skipped = whoSkipped.has(g.id);
+  const kept = tileKept(tile);
+  el.className = 'wc-tile' + (name ? ' done' : '') + (skipped ? ' skipped' : '') + (whoFocus === g.id ? ' focus' : '');
+  el.dataset.gid = g.id;
+  const head = document.createElement('div');
+  head.className = 'wc-head';
+  head.innerHTML = `<span class="wc-num">${t('whocame.tile', { n })}</span><span>${t('whocame.goals', { n: tile.goals.length })}</span>`
+    + (name ? `<span class="pl-tag pl-tag-done">✓ ${escapeHtml(name)}</span>` : '');
+  el.appendChild(head);
+
+  const crops = document.createElement('div');
+  crops.className = 'wc-crops';
+  for (const c of tile.picks) {
+    const cell = document.createElement('div');
+    const dropped = whoDropped[g.id]?.has(c.path);
+    cell.className = 'lib-cell' + (dropped ? ' excluded' : '');
+    cell.title = t('whocame.tapToDrop');
+    cell.onclick = () => {
+      const set = whoDropped[g.id] = whoDropped[g.id] || new Set();
+      if (set.has(c.path)) set.delete(c.path); else set.add(c.path);
+      el.replaceWith(whoTile(tile, n, session));
+    };
+    const img = document.createElement('img');
+    cell.appendChild(img);
+    loadThumbnailLazily(cell, img, '/player-crop/' + c.path.split('/').map(encodeURIComponent).join('/'));
+    const open = document.createElement('button');
+    open.className = 'pl-open';
+    open.textContent = '▶';
+    open.title = t('players.openInReview');
+    open.onclick = (e) => { e.stopPropagation(); jumpToClipInReview(c.path); };
+    cell.appendChild(open);
+    crops.appendChild(cell);
+  }
+  el.appendChild(crops);
+
+  if (!skipped) {
+    if (kept.length) {
+      const input = document.createElement('input');
+      input.className = 'pl-name';
+      input.placeholder = t('whocame.placeholder');
+      input.value = name || '';
+      const pills = document.createElement('div');
+      pills.className = 'player-pills';
+      const fill = () => { pills.innerHTML = whoPillsHtml(g, session, input.value, name); };
+      input.oninput = fill;
+      input.onkeydown = (e) => {
+        if (e.key === 'Enter' && input.value.trim()) { e.preventDefault(); nameWhoTile(g.id, input.value.trim()); }
+      };
+      fill();
+      el.appendChild(input);
+      el.appendChild(pills);
+    } else {
+      const note = document.createElement('div');
+      note.className = 'wc-head';
+      note.textContent = t('whocame.allDropped');
+      el.appendChild(note);
+    }
+  }
+  const actions = document.createElement('div');
+  actions.className = 'wc-actions';
+  const skip = document.createElement('button');
+  skip.className = 'wc-skip';
+  skip.textContent = skipped ? t('whocame.unskip') : t('whocame.skip');
+  skip.onclick = () => {
+    if (skipped) whoSkipped.delete(g.id); else whoSkipped.add(g.id);
+    localStorage.setItem('whoCameSkipped', JSON.stringify([...whoSkipped]));
+    renderWhoCame();
+    renderHome();
+  };
+  actions.appendChild(skip);
+  el.appendChild(actions);
+  return el;
+}
+
+function whoPillsHtml(g, session, text, current) {
+  // a named tile still lists everyone, so renaming is one click too
+  const q = text === current ? '' : (text || '').trim().toLowerCase();
+  const likely = (!current && g.likely) || [];
+  const ordered = [...new Set([...likely, ...(session.today || []), ...roster])];
+  return ordered.filter(n => !q || n.toLowerCase().includes(q)).slice(0, 12).map(n => {
+    const like = likely.includes(n);
+    return `<button type="button" class="player-pill${n === current ? ' selected' : ''}${like ? ' likely' : ''}"
+      ${like ? `title="${escapeHtml(t('players.looksLike'))}"` : ''}
+      onclick="nameWhoTile('${g.id}', ${escapeHtml(JSON.stringify(n))})">${like ? '≈ ' : ''}${escapeHtml(n)}</button>`;
+  }).join('');
+}
+
+async function nameWhoTile(gid, name) {
+  const session = currentPlayersSession();
+  const tiles = whoCameTiles(session);
+  const tile = tiles.find(x => x.g.id === gid);
+  if (!tile) return;
+  const paths = tileKept(tile).map(c => c.path);
+  if (!paths.length || !name.trim()) return;
+  const res = await fetch('/api/players/name', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ name: name.trim(), clips: paths }),
+  });
+  if (!res.ok) { alert(t('players.saveFailed')); return; }
+  // next unnamed tile after this one, wrapping round
+  const order = tiles.filter(x => !whoSkipped.has(x.g.id)).map(x => x.g.id);
+  await loadRoster();
+  await loadPlayers();
+  const fresh = whoCameTiles(currentPlayersSession()).filter(x => !whoSkipped.has(x.g.id));
+  const start = order.indexOf(gid);
+  const ids = [...order.slice(start + 1), ...order.slice(0, start)];
+  whoFocus = ids.find(id => { const x = fresh.find(f => f.g.id === id); return x && !tileName(x); }) || null;
+  renderWhoCame();
   loadClips();  // Review/Library see the new scorers
+}
+
+// ---- home tab ----
+let reviewLeft = null;
+
+function renderHome() {
+  const body = document.getElementById('home-body');
+  if (!body) return;
+  const session = playersData.length ? currentPlayersSession() : null;
+  const tiles = whoCameTiles(session).filter(x => !whoSkipped.has(x.g.id));
+  const tilesLeft = tiles.filter(x => !tileName(x)).length;
+  const groups = session ? session.cards : [];
+  const groupsLeft = groups.filter(g => !g.name && cardShown(g)).length;
+  const count = (left, total, leftKey, doneKey, vars) => total === null ? ''
+    : left > 0 ? `<span class="home-count">${t(leftKey, vars)}</span>`
+    : `<span class="home-count ok">✓ ${t(doneKey)}</span>`;
+  const noGroups = `<span class="home-count">${t('home.noGroups')}</span>`;
+  const steps = [];
+  if (UPLOADS_ENABLED) steps.push({ tab: 'upload', key: 'upload' });
+  steps.push({ tab: 'detect', key: 'detect' });
+  steps.push({ tab: 'jobs', key: 'jobs' });
+  steps.push({ tab: 'review', key: 'review', todo: reviewLeft > 0,
+    count: reviewLeft === null ? '' : count(reviewLeft, 1, 'home.review.left', 'home.review.done', { n: reviewLeft }) });
+  steps.push({ tab: 'whocame', key: 'whocame', todo: tilesLeft > 0,
+    count: !tiles.length ? noGroups : count(tilesLeft, tiles.length, 'home.whocame.left', 'home.whocame.done', { n: tilesLeft, total: tiles.length }) });
+  steps.push({ tab: 'players', key: 'players', todo: tilesLeft === 0 && groupsLeft > 0,
+    count: !groups.length ? noGroups : count(groupsLeft, groups.length, 'home.players.left', 'home.players.done', { n: groupsLeft }) });
+  steps.push({ tab: 'library', key: 'library' });
+  // only the first step with work left is the call to action
+  const firstTodo = steps.findIndex(x => x.todo);
+  body.innerHTML = `<div class="home-steps">${steps.map((x, i) => `
+    <div class="home-step${i === firstTodo ? ' todo' : ''}">
+      <div class="home-num">${i + 1}</div>
+      <div class="home-main">
+        <div class="home-title">${t(`home.${x.key}.title`)} ${x.count || ''}</div>
+        <p class="home-text">${t(`home.${x.key}.text`)}</p>
+      </div>
+      <button class="home-go" onclick="${x.tab === 'review' ? 'libraryScope = null; ' : ''}switchTab('${x.tab}')">${t('home.open')} →</button>
+    </div>`).join('')}</div>
+    <div class="home-tips"><h3>${t('home.tipsTitle')}</h3>
+      <ul><li>${t('home.tip1')}</li><li>${t('home.tip2')}</li><li>${t('home.tip3')}</li></ul></div>`;
 }
 
 function jumpToClipInReview(path) {
@@ -3025,6 +3611,8 @@ function updateStats() {
     total ? t('review.progressText', { complete, incomplete }) : '';
   const badge = document.getElementById('nav-badge-review');
   badge.textContent = incomplete > 0 ? String(incomplete) : '';
+  reviewLeft = incomplete;
+  renderHome();
 }
 
 function starGuide() {
@@ -4042,6 +4630,8 @@ function pollProcessJob(jobId, btn) {
 
 document.addEventListener('keydown', (e) => {
   if (clips.length === 0) return;
+  // "g" on Home or Who came must not label the clip hidden behind it
+  if (!document.getElementById('tab-content-review').classList.contains('active')) return;
   const tag = (e.target && e.target.tagName || '').toLowerCase();
   if (tag === 'input' || tag === 'textarea') return;
   // A modal is a mode. Without this, pressing "g" with the export dialog open
@@ -4075,6 +4665,8 @@ document.addEventListener('keydown', (e) => {
 
 loadClips();
 loadRoster();
+loadPlayers();
+renderHome();
 </script>
 </body>
 </html>

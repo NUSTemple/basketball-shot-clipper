@@ -1,5 +1,3 @@
-import random
-
 from shot_clipper import highlights
 
 
@@ -19,10 +17,22 @@ def test_stars_follow_rank_shares_and_every_goal_gets_one():
     assert tiny[0]["stars"] == 5
 
 
-def test_effects_never_put_two_slow_motions_back_to_back():
-    effects = highlights.pick_effects(500, {"plain": 1, "replay": 10, "speed_ramp": 10}, random.Random(0))
-    assert all(not (a in highlights.SLOW_EFFECTS and b in highlights.SLOW_EFFECTS)
-               for a, b in zip(effects, effects[1:]))
+def test_top_plays_only_slow_motion_is_the_best_goals_replay():
+    ranked = _goals(60)
+    videos = {"V": {"rim_px": [960, 300, 1000, 320], "frame": [1920, 1080]}}
+    shooters = {g["key"]: f"P{i % 5}" for i, g in enumerate(ranked)}
+    for seed in range(30):
+        reel = highlights.build_variant("top_plays", ranked, videos, ("A", "B"), seed, 38, shooters=shooters)
+        slow = [(c["file"], c["effect"]) for c in reel["clips"] if c["effect"] in highlights.SLOW_EFFECTS]
+        assert slow == [("reels/V/shot_000.mp4", "replay")]
+
+
+def test_by_player_puts_each_players_goals_together():
+    picks = [{"key": k} for k in ("a", "b", "c", "d", "e", "f")]
+    shooters = {"a": "Allen", "b": "Jason", "c": "Allen", "e": "Jason", "f": "Allen"}  # d: unknown
+    order = [g["key"] for g in highlights.order_by_player(picks, shooters)]
+    assert order == ["a", "c", "f", "b", "e", "d"]
+    assert [g["key"] for g in highlights.order_by_player(picks, {})] == list("abcdef")
 
 
 def test_ai_score_prefers_the_vlm_and_penalises_warm_ups():
@@ -50,6 +60,12 @@ def test_three_variants_differ_and_countdown_ends_on_the_best_play():
     assert len({tuple(files(top)), tuple(files(count)), tuple(files(fast))}) == 3
     assert top["clips"][0]["rimX"] == 51.0
     assert highlights.build_variant("top_plays", [], videos, title, 1) is None
+    # --by-player: the same 20 goals, regrouped by shooter
+    shooters = {g["key"]: ("Allen" if i % 2 else "Jason") for i, g in enumerate(ranked)}
+    grouped = files(highlights.build_variant("top_plays", ranked, videos, title, 1, shooters=shooters))
+    assert sorted(grouped) == sorted(files(top))
+    names = [shooters[f.replace("reels/", "")] for f in grouped]
+    assert names == sorted(names, key=names.index)  # one run per player
 
 
 def test_session_title_comes_from_the_dji_file_date(tmp_path):

@@ -84,6 +84,7 @@ shot-clipper-train-prelabel = "shot_clipper.prelabel:main"
 shot-clipper-highlights = "shot_clipper.highlights:main"
 shot-clipper-players = "shot_clipper.person_id.scan:main"
 shot-clipper-doctor = "shot_clipper.doctor:main"
+shot-clipper-db = "shot_clipper.catalog:main"
 
 [build-system]
 requires = ["poetry-core>=2.0.0"]

@@ -23,7 +23,7 @@ import threading
 import zipfile
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
-from urllib.parse import unquote, urlparse
+from urllib.parse import quote, unquote, urlparse
 
 from flask import (Flask, Response, abort, jsonify, render_template, request,
                     send_file, send_from_directory, stream_with_context)
@@ -420,6 +420,63 @@ def index():
                             multi_user=MULTI_USER)
 
 
+@app.get("/v2")
+def index_v2():
+    """The v2 interface: the same data and APIs as /, organised around one
+    week's session (This week / Add videos / Library)."""
+    return render_template("v2.html", uploads_enabled=bool(GCS_BUCKET),
+                           is_admin=current_user() in ADMIN_EMAILS,
+                           app_version=APP_VERSION,
+                           upload_exts=sorted(UPLOAD_VIDEO_EXTS),
+                           multi_user=MULTI_USER)
+
+
+@app.get("/api/v2/videos")
+def api_v2_videos():
+    """Source videos with everything the v2 "Add videos" page shows per row:
+    hoop marked yet, the latest job for it (queued/running with progress, or
+    how it ended) and how many clips it has. Hosted: the caller's own
+    uploads. Local: the videos under ?folder= (the folder you chose)."""
+    if GCS_BUCKET or MULTI_USER:
+        root = media_root_for_request()
+    else:
+        folder = request.args.get("folder")
+        if not folder:
+            return jsonify({"videos": [], "folder": None})
+        root = resolve_user_path(folder)
+    if not root.is_dir():
+        return jsonify({"videos": [], "folder": str(root)})
+    latest: dict[str, dict] = {}
+    all_jobs = jobs.list_jobs()
+    if MULTI_USER:
+        all_jobs = [j for j in all_jobs if j.get("user") == current_user()]
+    for j in all_jobs:  # newest first: keep the first job seen per video
+        if j.get("video"):
+            latest.setdefault(Path(j["video"]).stem, j)
+    clips_root = clips_dir_for_request()
+    videos = []
+    for f in sorted(root.rglob("*")):
+        if not (f.is_file() and f.suffix.lower() in UPLOAD_VIDEO_EXTS) or f.name.startswith("."):
+            continue
+        job = latest.get(f.stem)
+        job_view = None
+        if job:
+            job_view = {k: job.get(k) for k in ("id", "state", "message", "error", "n_makes", "n_kept")}
+            job_view["pct"] = (job.get("scan_progress") or {}).get("pct")
+            job_view["eta_s"] = (job.get("scan_progress") or {}).get("eta_s")
+            if job.get("state") in ("queued", "running"):
+                job_view["queue_position"] = jobs.get_queue_position(job["id"])
+        clip_dir = clips_root / f.stem
+        videos.append({
+            "path": str(f), "name": f.name, "folder": str(f.parent.relative_to(root)) if f.parent != root else "",
+            "size_display": _format_bytes(f.stat().st_size),
+            "calibrated": (configs_dir_for_request() / f"{f.stem}.json").is_file(),
+            "clips": len(list(clip_dir.glob("shot_*.mp4"))) if clip_dir.is_dir() else 0,
+            "job": job_view,
+        })
+    return jsonify({"videos": videos, "folder": str(root)})
+
+
 @app.get("/api/clips")
 def api_clips():
     clips_dir = review_clips_root()
@@ -529,7 +586,10 @@ def api_label_bulk():
         if labels.get(clip, {}).get("label"):
             skipped += 1
             continue
-        entry = {"label": label, "labeled_at": now, "stars": None}
+        stars = (body.get("stars") or {}).get(clip) if label == "goal" else None
+        if stars is not None and not (isinstance(stars, int) and 1 <= stars <= 5):
+            abort(400, "stars must map clip paths to integers 1-5")
+        entry = {"label": label, "labeled_at": now, "stars": stars}
         if source:
             entry["source"] = source
         labels[clip] = entry
@@ -629,7 +689,7 @@ def api_players():
     if not clips_dir.is_dir():
         return jsonify({"sessions": []})
     labels = load_labels(dataset_base_for_request())
-    groups = {}
+    groups, embs = {}, {}
     for players_path in clips_dir.rglob(PLAYERS_FILENAME):
         try:
             data = json.loads(players_path.read_text())
@@ -646,13 +706,120 @@ def api_players():
             path = f"{video_key}/{name}"
             entry = labels.get(path) or {}
             g["clips"].append({"path": path, "label": entry.get("label"), "stars": entry.get("stars"),
-                               "scorer": entry.get("scorer"), "crop": bool(info.get("box"))})
+                               "scorer": entry.get("scorer"), "crop": bool(info.get("box")),
+                               "area": _box_area(info.get("box"))})
+            if info.get("emb"):
+                embs[path] = info["emb"]
     sessions = {}
     for g in groups.values():
         sessions.setdefault(g["session"], []).append(g)
-    return jsonify({"sessions": [
-        {"session": s, "groups": sorted(gs, key=lambda g: (-len(g["clips"]), g["id"]))}
-        for s, gs in sorted(sessions.items(), reverse=True)]})
+    out = []
+    for s, gs in sorted(sessions.items(), reverse=True):
+        gs = sorted(gs, key=lambda g: (-len(g["clips"]), g["id"]))
+        today = rank_names_today(gs, embs)  # also sets each AI group's "likely" (Who came)
+        cards = build_cards(gs)
+        rank_names_today(cards, embs)
+        rank_names_per_clip(cards, embs)
+        out.append({"session": s, "today": today, "groups": gs, "cards": cards})
+    return jsonify({"sessions": out})
+
+
+def _box_area(box) -> int:
+    """Pixel area of a shooter box [x1, y1, x2, y2]; 0 when missing. Who came
+    shows each group's biggest crops - a bigger box is a closer, clearer
+    look at the person."""
+    try:
+        x1, y1, x2, y2 = (float(v) for v in box)
+    except (TypeError, ValueError):
+        return 0
+    return max(0, round((x2 - x1) * (y2 - y1)))
+
+
+def build_cards(groups: list[dict]) -> list[dict]:
+    """The Players tab's cards. One card per name given this session, holding
+    every goal with that scorer - so a clip renamed from one person to another
+    moves to the other card, and the AI splitting one player into several
+    groups stops mattering once they are named. Goals nobody named stay in
+    what is left of their AI group, with "hint": the name most of that group's
+    named goals got (Who came names 3 goals of a group; the rest is then one
+    Confirm). Named cards first by goal count, then unnamed groups - those
+    with a hint first (one click each), then by size."""
+    named: dict[str, dict] = {}
+    rest = []
+    for g in groups:
+        left, given = [], {}
+        for c in g["clips"]:
+            if c.get("scorer") and c.get("label") == "goal":
+                card = named.setdefault(c["scorer"], {"id": f"name:{c['scorer']}", "name": c["scorer"], "clips": []})
+                card["clips"].append(c)
+                given[c["scorer"]] = given.get(c["scorer"], 0) + 1
+            else:
+                left.append(c)
+        if any(c.get("label") != "no_goal" for c in left):
+            hint = max(given, key=given.get) if given else None
+            rest.append({**g, "clips": left, "hint": hint})
+    return (sorted(named.values(), key=lambda c: (-len(c["clips"]), c["name"]))
+            + sorted(rest, key=lambda g: (g["hint"] is None, -sum(c.get("label") != "no_goal" for c in g["clips"]),
+                                          g["id"])))
+
+
+def rank_names_per_clip(cards: list[dict], embs: dict, k: int = 3) -> None:
+    """Each clip's own "likely": the k names whose goals (other than this one)
+    look most like it - what the tap-a-photo menu offers first when a single
+    goal is in the wrong card."""
+    import numpy as np
+
+    named = [(c["path"], c["scorer"]) for card in cards for c in card["clips"]
+             if c.get("scorer") and c.get("label") == "goal" and c["path"] in embs]
+    if not named:
+        return
+    paths = [p for p, _ in named]
+    who = np.array([n for _, n in named])
+    vecs = np.array([embs[p] for p in paths], dtype=np.float32)
+    vecs /= np.linalg.norm(vecs, axis=1, keepdims=True) + 1e-9
+    for card in cards:
+        for c in card["clips"]:
+            if c["path"] not in embs:
+                continue
+            v = np.asarray(embs[c["path"]], dtype=np.float32)
+            sims = vecs @ (v / (np.linalg.norm(v) + 1e-9))
+            best: dict[str, float] = {}
+            for i in np.argsort(-sims):
+                if paths[i] == c["path"]:
+                    continue
+                best.setdefault(str(who[i]), float(sims[i]))
+                if len(best) == k:
+                    break
+            c["likely"] = list(best)
+
+
+def rank_names_today(groups: list[dict], embs: dict) -> list[str]:
+    """Names already given in this session (most goals first), and on each
+    group a "likely" list: the 3 of those names whose confirmed goals look
+    most like the group (re-ID embeddings) - name one group, and the others
+    by the same person float to the top. On 2026-11-22 the right name was in
+    the top 3 for ~75% of groups once two goals per player were named."""
+    import numpy as np
+
+    named: dict[str, list] = {}
+    for g in groups:
+        for c in g["clips"]:
+            if c.get("scorer") and c.get("label") == "goal" and c["path"] in embs:
+                named.setdefault(c["scorer"], []).append(embs[c["path"]])
+    today = sorted(named, key=lambda n: -len(named[n]))
+    if not named:
+        return today
+    names = list(named)
+    cent = np.array([np.mean(named[n], axis=0) for n in names], dtype=np.float32)
+    cent /= np.linalg.norm(cent, axis=1, keepdims=True) + 1e-9
+    for g in groups:
+        vecs = [embs[c["path"]] for c in g["clips"] if c["path"] in embs]
+        if not vecs:
+            continue
+        v = np.mean(vecs, axis=0).astype(np.float32)
+        sims = cent @ (v / (np.linalg.norm(v) + 1e-9))
+        g["likely"] = [names[i] for i in np.argsort(-sims)[:3]]
+    return today
 
 
 @app.post("/api/players/name")
@@ -741,14 +908,17 @@ def api_export_clips():
     dest.mkdir(parents=True, exist_ok=True)
 
     labels = load_labels(dataset_base_for_request())
+    numbered = bool(body.get("numbered"))
     exported, missing, folders = [], [], set()
     copied_instead = False
-    for clip_rel in clip_paths:
+    for i, clip_rel in enumerate(clip_paths, 1):
         src = resolve_within(clips_dir, clip_rel)
         if not src.is_file():
             missing.append(clip_rel)
             continue
         out_path = export_out_path(dest, clip_rel, labels.get(clip_rel, {}), group_by_scorer)
+        if numbered:  # keeps the order you chose (best first) in any editor
+            out_path = out_path.with_name(f"{i:02d}_{out_path.name}")
         out_path.parent.mkdir(parents=True, exist_ok=True)
         if out_path.exists() or out_path.is_symlink():
             out_path.unlink()
@@ -850,16 +1020,24 @@ def api_export_download():
 
     clips_dir = review_clips_root()
     labels = load_labels(dataset_base_for_request())
+    numbered = bool(body.get("numbered"))
     resolved = []
-    for clip_rel in clip_paths:
+    for i, clip_rel in enumerate(clip_paths, 1):
         src = resolve_within(clips_dir, clip_rel)
         if src.is_file():
-            arcname = str(export_out_path(Path(""), clip_rel, labels.get(clip_rel, {}), group_by_scorer))
-            resolved.append((src, arcname))
+            out = export_out_path(Path(""), clip_rel, labels.get(clip_rel, {}), group_by_scorer)
+            if numbered:  # keeps the order you chose (best first) in any editor
+                out = out.with_name(f"{i:02d}_{out.name}")
+            resolved.append((src, str(out)))
 
-    filename = f"shot-clipper-export-{datetime.now(timezone.utc).strftime('%Y%m%d-%H%M%S')}.zip"
+    stamp = datetime.now(timezone.utc).strftime('%Y%m%d-%H%M%S')
+    name = body.get("name")
+    filename = (f"{scorer_slug(name)}-highlights-{stamp}.zip" if isinstance(name, str) and name.strip()
+                else f"shot-clipper-export-{stamp}.zip")
     resp = Response(stream_with_context(_stream_zip(resolved)), mimetype="application/zip")
-    resp.headers["Content-Disposition"] = f'attachment; filename="{filename}"'
+    # a player's name can be Chinese: plain filename= must stay ASCII
+    resp.headers["Content-Disposition"] = (f'attachment; filename="shot-clipper-export-{stamp}.zip"; '
+                                           f"filename*=UTF-8''{quote(filename)}")
     return resp
 
 

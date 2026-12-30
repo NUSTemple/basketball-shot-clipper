@@ -234,23 +234,17 @@ def assign_stars(ranked: list[dict]) -> None:
 # --------------------------------------------------------------------------
 
 def pick_effects(n: int, weights: dict[str, int], rnd: random.Random) -> list[str]:
-    """Random effect per clip; never two slow-motion effects in a row."""
-    names, w = list(weights), list(weights.values())
-    out = []
-    for _ in range(n):
-        while True:
-            e = rnd.choices(names, weights=w)[0]
-            if not (e in SLOW_EFFECTS and out and out[-1] in SLOW_EFFECTS):
-                break
-        out.append(e)
-    return out
+    """Random effect per clip. The weights hold no slow motion: the owner
+    asked for less of it on 21 Nov 2026 and again on 20 Dec 2026, so
+    build_variant gives a single replay to the reel's best goal instead."""
+    return rnd.choices(list(weights), weights=list(weights.values()), k=n)
 
 
 VARIANTS = {
     "top_plays": dict(
         count=20, pre=2.5, post=1.5, transition=14, leak_every=5,
         presentations=["fade", "slideRight", "slideLeft", "wipe", "pushCut", "crossZoom", "zoomBlur", "filmBurn"],
-        effects={"plain": 40, "freeze": 15, "punch_zoom": 15, "replay": 10, "zoom_replay": 10, "speed_ramp": 10}),
+        effects={"plain": 45, "freeze": 18, "punch_zoom": 18}),
     "countdown": dict(
         count=10, pre=2.5, post=1.5, transition=16, leak_every=4,
         presentations=["slideRight", "wipe", "pushCut", "zoomBlur"],
@@ -276,20 +270,25 @@ def session_title(folder: Path) -> tuple[str, str]:
     return "HIGHLIGHTS", folder.parent.name if folder.name.startswith("DJI") else folder.name
 
 
-def group_players(goals: list[dict], clips_root: Path, detector, device: str, labels: dict) -> dict:
-    """Group the goals by shooter (person_id) and count goals per group,
-    keyed by the suggested name or "Player N". A failure here never costs
-    the reels."""
+def group_players(goals: list[dict], clips_root: Path, detector, device: str,
+                  labels: dict) -> tuple[dict, dict]:
+    """Group the goals by shooter (person_id). Returns goals per player, keyed
+    by the suggested name or "Player N", and the shooter of each goal
+    ({clip key: that same name}). A person's scorer label wins over the AI's
+    group. A failure here never costs the reels."""
     from .person_id import PLAYERS_FILENAME, scan
 
     try:
         scan.scan(clips_root, labels, detector=detector, device=device, only={g["key"] for g in goals}, log=log)
     except Exception as e:  # noqa: BLE001
         log(f"player grouping failed ({type(e).__name__}: {e}) - reels go ahead without it")
-        return {}
-    counts, unnamed = {}, {}
+        return {}, {}
+    counts, unnamed, shooters = {}, {}, {}
     for folder in sorted({clips_root / g["video"] for g in goals}):
-        for info in scan.read_json(folder / PLAYERS_FILENAME).get("clips", {}).values():
+        for name, info in scan.read_json(folder / PLAYERS_FILENAME).get("clips", {}).items():
+            clip_key = f"{folder.name}/{name}"
+            if (labels.get(clip_key) or {}).get("scorer"):
+                shooters[clip_key] = labels[clip_key]["scorer"]
             if not info.get("group"):
                 continue
             if info.get("suggested"):
@@ -297,8 +296,21 @@ def group_players(goals: list[dict], clips_root: Path, detector, device: str, la
             else:
                 key = unnamed.setdefault(info["group"], f"Player {len(unnamed) + 1}")
             counts[key] = counts.get(key, 0) + 1
+            shooters.setdefault(clip_key, key)
     log("goals by player: " + ", ".join(f"{k} {v}" for k, v in sorted(counts.items(), key=lambda kv: -kv[1])))
-    return dict(sorted(counts.items(), key=lambda kv: -kv[1]))
+    return dict(sorted(counts.items(), key=lambda kv: -kv[1])), shooters
+
+
+def order_by_player(picks: list[dict], shooters: dict) -> list[dict]:
+    """Each player's goals back to back, players in the order they first
+    appear in `picks`, goals keeping their order within a player. A goal with
+    no known shooter stays on its own where it was."""
+    who = [shooters.get(g["key"]) or f"?{i}" for i, g in enumerate(picks)]
+    first: dict[str, int] = {}
+    for i, w in enumerate(who):
+        first.setdefault(w, i)
+    order = sorted(range(len(picks)), key=lambda i: (first[who[i]], i))
+    return [picks[i] for i in order]
 
 
 def human_label(labels: dict, key: str) -> dict:
@@ -364,7 +376,8 @@ def spread_picks(ranked: list[dict], count: int, times: dict[str, float], window
 
 
 def build_variant(name: str, ranked: list[dict], videos: dict, title: tuple[str, str], seed: int,
-                  count: int | None = None, spread_minutes: float | None = None) -> dict | None:
+                  count: int | None = None, spread_minutes: float | None = None,
+                  shooters: dict | None = None) -> dict | None:
     v = dict(VARIANTS[name], **({"count": count} if count else {}))
     rnd = random.Random(seed)
     if name == "top_plays":
@@ -373,7 +386,11 @@ def build_variant(name: str, ranked: list[dict], videos: dict, title: tuple[str,
             picks = sorted(spread_picks(ranked, v["count"], times, spread_minutes * 60), key=lambda g: times[g["key"]])
         else:
             picks = sorted(ranked[:v["count"]], key=lambda g: (g["video"], g["clip"]))
+        if shooters:
+            picks = order_by_player(picks, shooters)
         effects = pick_effects(len(picks), v["effects"], rnd)
+        if picks:
+            effects[picks.index(min(picks, key=ranked.index))] = "replay"  # the only slow motion: the best goal
         lines = [title[0], title[1]]
     elif name == "countdown":
         picks = list(reversed(ranked[:v["count"]]))
@@ -442,6 +459,19 @@ def stage_clips(goals: list[dict], public: Path) -> None:
             shutil.copy2(g["path"], dst)
 
 
+def stage_music(path: Path, start: float, public: Path) -> dict:
+    """Copy the soundtrack into Remotion's public/music and find its beats
+    (as reel seconds: song time minus `start`)."""
+    from .music import beat_times
+    shutil.rmtree(public, ignore_errors=True)
+    public.mkdir(parents=True)
+    shutil.copy2(path, public / f"soundtrack{path.suffix.lower()}")
+    b = beat_times(path)
+    log(f"soundtrack {path.name}: {b['bpm']} BPM, {len(b['beats'])} beats")
+    return {"file": f"music/soundtrack{path.suffix.lower()}", "start": start,
+            "beats": [round(x - start, 3) for x in b["beats"] if x >= start]}
+
+
 def render(props: dict, out_mp4: Path) -> None:
     if not (REMOTION_DIR / "node_modules").exists():
         log("installing the Remotion project's npm packages (first run only)...")
@@ -500,7 +530,15 @@ def main() -> None:
                     help="clips per reel instead of each style's default (top_plays: 20 is ~90s, 40 is ~3 min)")
     ap.add_argument("--spread", type=float, default=None, metavar="MIN",
                     help="top_plays: take the best 3 goals from every MIN minutes of the session first, so "
-                         "every game is in the reel (e.g. --spread 10 --count 48 for ~3.5 min)")
+                         "every game is in the reel (e.g. --spread 10 --count 38 for ~2.5 min)")
+    ap.add_argument("--music", type=Path, default=None, metavar="MP3",
+                    help="soundtrack: cuts land on its beats and the clips' own sound is muted; "
+                         "the reel is saved as <variant>_music.mp4")
+    ap.add_argument("--music-start", type=float, default=0.0, metavar="SEC",
+                    help="start the soundtrack this many seconds in (default 0)")
+    ap.add_argument("--by-player", action="store_true",
+                    help="top_plays: play each player's goals back to back (from player grouping, or your "
+                         "scorer labels), players in the order they first scored")
     args = ap.parse_args()
 
     prepare_console_and_power()
@@ -560,7 +598,9 @@ def main() -> None:
     if args.labels:
         extra = json.loads(args.labels.read_text())
         labels.update({k[len(args.label_prefix):]: v for k, v in extra.items() if k.startswith(args.label_prefix)})
-    players = {} if args.no_players else group_players(ranked, clips_root, detector, device, labels)
+    players, shooters = ({}, {}) if args.no_players else group_players(ranked, clips_root, detector, device, labels)
+    if args.by_player and not shooters:
+        log("--by-player: no player groups - the reel stays in game order")
     candidates = reel_candidates(ranked, labels)
     n_human = sum(1 for g in ranked if human_label(labels, g["key"]))
     log(f"reels pick from {len(candidates)} goals" + (f" ({n_human} labeled by you)" if n_human else ""))
@@ -568,15 +608,19 @@ def main() -> None:
     title = session_title(folder)
     seed = args.seed if args.seed is not None else int(re.sub(r"\D", "", title[1]) or 0) or 7
     stage_clips(ranked, REMOTION_DIR / "public" / "reels")
+    music = stage_music(args.music, args.music_start, REMOTION_DIR / "public" / "music") if args.music else None
     previous = out / "summary.json"  # a --variants re-run keeps the other reels listed
     reels = json.loads(previous.read_text()).get("reels", {}) if previous.exists() else {}
     rendered = []
     for i, name in enumerate(n.strip() for n in args.variants.split(",")):
-        props = build_variant(name, candidates, results, title, seed + i, args.count, args.spread)
+        props = build_variant(name, candidates, results, title, seed + i, args.count, args.spread,
+                              shooters if args.by_player else None)
         if props is None:
             log(f"{name}: no goals to use - skipped")
             continue
-        mp4 = out / "reels" / f"{name}.mp4"
+        if music:
+            props["music"] = music
+        mp4 = out / "reels" / f"{name}{'_music' if music else ''}.mp4"
         log(f"rendering {name} ({len(props['clips'])} clips)...")
         render(props, mp4)
         contact_sheet(mp4)
@@ -597,6 +641,8 @@ def main() -> None:
         "players": players, "reels": reels, "minutes": round((time.time() - started) / 60, 1)}
     (out / "summary.json").write_text(json.dumps(summary, indent=1))
     write_ai_suggestions(ranked, results, reels, clips_root)
+    from .catalog import update_after_run
+    update_after_run(folder.parent, out, log=log)
     log(f"done in {summary['minutes']} min: {len(rendered)} reels in {out / 'reels'}")
 
 
